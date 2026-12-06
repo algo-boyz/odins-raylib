@@ -1,18 +1,15 @@
 #version 330
 
-layout(location = 0) uniform mat4 view_proj;
+// Attribute and uniform names follow raylib's defaults, so raylib binds them automatically.
+in vec3 vertexPosition;
+in vec3 vertexNormal;
 
-layout(location = 0) in vec3 v_pos;
-layout(location = 1) in vec3 v_norm;
-layout(location = 2) in vec3 v_uv;
+uniform mat4 mvp;
+uniform mat4 matNormal;
 
-layout(location = 0) out vec3 o_pos;
-layout(location = 1) out vec3 o_norm;
-layout(location = 2) out vec3 o_uv;
+out vec3 fragNormal;
 
 void main() {
-        o_pos = v_pos;
-        o_norm = v_norm;
-        o_uv = v_uv;
-        gl_Position = view_proj * vec4(v_pos, 1.0);
+    fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
 }

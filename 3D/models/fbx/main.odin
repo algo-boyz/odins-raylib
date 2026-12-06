@@ -63,64 +63,63 @@ WIDTH :: 1200
 HEIGHT :: 920
 
 main :: proc() {
-    shader := rl.LoadShader("assets/shader.vert", "assets/shader.frag")
-
     fmt.println("Loading mesh...")
     // Load mesh data from the fbx
     indices, positions, normals, uvs := load_mesh()
+    defer delete(indices)
+    defer delete(positions)
+    defer delete(normals)
+    defer delete(uvs)
 
-    // Create mesh for Raylib
+    if len(positions) > 65535 {
+        panic("Mesh has too many vertices for 16-bit indices")
+    }
+
+    // Init Raylib first: every GPU resource (shaders, meshes, textures)
+    // needs a live OpenGL context.
+    rl.InitWindow(WIDTH, HEIGHT, "odin-ufbx")
+    defer rl.CloseWindow()
+    rl.SetTargetFPS(60)
+
+    // Raylib frees mesh arrays with its own allocator in UnloadModel,
+    // so the buffers must come from rl.MemAlloc, not Odin's `make`.
     mesh := rl.Mesh{}
     mesh.vertexCount = i32(len(positions))
     mesh.triangleCount = i32(len(indices)) / 3
-    
-    // Convert arrays to the format Raylib expects
-    vertices_float := make([]f32, len(positions) * 3)
-    normals_float := make([]f32, len(normals) * 3)
-    uvs_float := make([]f32, len(uvs) * 2)
-    indices_u16 := make([]u16, len(indices))
-    
-    for i := 0; i < len(positions); i += 1 {
-        vertices_float[i * 3 + 0] = positions[i].x
-        vertices_float[i * 3 + 1] = positions[i].y
-        vertices_float[i * 3 + 2] = positions[i].z
-        
-        normals_float[i * 3 + 0] = normals[i].x
-        normals_float[i * 3 + 1] = normals[i].y
-        normals_float[i * 3 + 2] = normals[i].z
-    }
-    
-    for i := 0; i < len(uvs); i += 1 {
-        uvs_float[i * 2 + 0] = uvs[i].x
-        uvs_float[i * 2 + 1] = uvs[i].y
-    }
+    mesh.vertices  = cast([^]f32)rl.MemAlloc(u32(len(positions) * 3 * size_of(f32)))
+    mesh.normals   = cast([^]f32)rl.MemAlloc(u32(len(normals) * 3 * size_of(f32)))
+    mesh.texcoords = cast([^]f32)rl.MemAlloc(u32(len(uvs) * 2 * size_of(f32)))
+    mesh.indices   = cast([^]u16)rl.MemAlloc(u32(len(indices) * size_of(u16)))
 
-    // Convert indices to u16
-    for i := 0; i < len(indices); i += 1 {
-        if indices[i] > 65535 {
-            panic("Mesh has too many vertices for 16-bit indices")
-        }
-        indices_u16[i] = u16(indices[i])
+    for p, i in positions {
+        mesh.vertices[i * 3 + 0] = p.x
+        mesh.vertices[i * 3 + 1] = p.y
+        mesh.vertices[i * 3 + 2] = p.z
+    }
+    for n, i in normals {
+        mesh.normals[i * 3 + 0] = n.x
+        mesh.normals[i * 3 + 1] = n.y
+        mesh.normals[i * 3 + 2] = n.z
+    }
+    for uv, i in uvs {
+        mesh.texcoords[i * 2 + 0] = uv.x
+        mesh.texcoords[i * 2 + 1] = uv.y
+    }
+    for idx, i in indices {
+        mesh.indices[i] = u16(idx)
     }
 
-    // Upload vertex data
-    mesh.vertices = raw_data(vertices_float)
-    mesh.normals = raw_data(normals_float)
-    mesh.texcoords = raw_data(uvs_float)
-    mesh.indices = raw_data(indices_u16)
-
-    // Init Raylib
-    rl.InitWindow(WIDTH, HEIGHT, "odin-ufbx")
-    defer rl.CloseWindow()
-
-    rl.SetTargetFPS(60)
-
-    // Create material and model
-    material := rl.LoadMaterialDefault()
-    defer rl.UnloadMaterial(material)
+    // LoadModelFromMesh does NOT upload to the GPU; without this the VAO id stays 0
+    // and nothing is drawn.
+    rl.UploadMesh(&mesh, false)
 
     model := rl.LoadModelFromMesh(mesh)
-    defer rl.UnloadModel(model)
+    defer rl.UnloadModel(model) // also frees the mesh buffers allocated above
+
+    // Normal-colour shader, applied to the model's material
+    shader := rl.LoadShader("assets/shader.vert", "assets/shader.frag")
+    defer rl.UnloadShader(shader) // UnloadModel does not unload material shaders
+    model.materials[0].shader = shader
 
     // Setup camera
     camera := rl.Camera3D{
@@ -133,51 +132,21 @@ main :: proc() {
 
     sw: time.Stopwatch
     time.stopwatch_start(&sw)
-    rl.SetTargetFPS(60)
-    target := rl.LoadRenderTexture(WIDTH, HEIGHT)
-    if target.id == 0 {
-        fmt.println("Failed to create render texture")
-        return
-    }
+
     // Main game loop
     for !rl.WindowShouldClose() {
-        d := time.stopwatch_duration(sw)
-        t := time.duration_seconds(d)
-        
-        // Update camera position
+        t := time.duration_seconds(time.stopwatch_duration(sw))
+
+        // Orbit the camera around the model
         camera.position.x = 3.0 * math.sin(f32(t))
         camera.position.z = 3.0 * math.cos(f32(t))
 
         rl.BeginDrawing()
-
-        rl.BeginTextureMode(target)
             rl.ClearBackground(rl.BLACK)
             rl.BeginMode3D(camera)
-                rl.DrawModelEx(
-                    model,
-                    {0, 0, 0},
-                    {1, 0, 0},
-                    -90,
-                    {1, 1, 1},
-                    rl.WHITE,
-                )
+                rl.DrawModelEx(model, {0, 0, 0}, {1, 0, 0}, -90, {1, 1, 1}, rl.WHITE)
             rl.EndMode3D()
-        rl.EndTextureMode()
-
-        // Then render the final result to the screen
-        rl.BeginDrawing()
-            rl.ClearBackground(rl.BLACK)
-            rl.BeginShaderMode(shader)
-                // Use target.texture instead of target.depth
-                rl.DrawTextureRec(target.texture,
-                    rl.Rectangle{ 0, 0, f32(target.texture.width), f32(-target.texture.height) },
-                    rl.Vector2{ 0, 0 },
-                    rl.WHITE)
-            rl.EndShaderMode()
             rl.DrawFPS(10, 10)
         rl.EndDrawing()
     }
-    rl.UnloadModel(model)
-    rl.UnloadRenderTexture(target)
-    rl.CloseWindow()
 }

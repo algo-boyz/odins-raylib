@@ -1,11 +1,9 @@
 #version 330
 
-layout(location = 0) in vec3 v_pos;
-layout(location = 1) in vec3 v_norm;
-layout(location = 2) in vec3 v_uv;
+in vec3 fragNormal;
 
-layout(location = 0) out vec4 color;
+out vec4 finalColor;
 
 void main() {
-        color = vec4(0.5 * v_norm + 0.5, 1.0);
+    finalColor = vec4(0.5 * normalize(fragNormal) + 0.5, 1.0);
 }
