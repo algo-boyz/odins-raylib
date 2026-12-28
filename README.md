@@ -661,6 +661,8 @@ https://github.com/orangeduck/BVHView/assets/177299/9f976284-02c1-4a14-bca4-b8b3
 
 -	[Quaternius](https://quaternius.com/): Free low-poly 3D models.
 
+- [Horrd](https://horrd.com/models/small-glb/): Free CC0 props in GLB format under 2 MB each, filterable by triangle count.
+
 -	[PolyPizza](https://poly.pizza/): perfect for game jams.
 
 - [Polyhaven](https://polyhaven.com/): Free HDRI Environment Maps.
