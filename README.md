@@ -570,6 +570,7 @@ https://github.com/orangeduck/BVHView/assets/177299/9f976284-02c1-4a14-bca4-b8b3
 
 - [Graphics Programmer Weekly](https://www.jendrikillner.com/article_database/)
 - [Graphics, Algorithms, low level bookmarks](https://github.com/TheNumbat/Lists)
+- [10 levels of shader math](https://fragcoord.xyz/t/tf1bv2g5)
 - [Sorting Visualizer](https://github.com/wmpowell8/RaylibSortingVisualizer)
 - [Orbitz](https://github.com/quonic/Odin-Orbitz)
 - [Neural network visualizer](https://github.com/bones-ai/odin-mnist-nn) written from scratch in Odin and 𓂀aᛉlib.
